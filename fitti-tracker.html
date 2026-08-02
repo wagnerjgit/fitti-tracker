@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Fitti">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Fitti-Tracker</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23181a1d'/%3E%3Crect x='10' y='42' width='16' height='16' fill='%23ff8a3d'/%3E%3Crect x='74' y='42' width='16' height='16' fill='%23ff8a3d'/%3E%3Crect x='26' y='46' width='48' height='8' fill='%23eceae4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#141517;
+    --surface:#1e2023;
+    --surface2:#26292d;
+    --border:#34373c;
+    --text:#eceae4;
+    --text-dim:#9ea1a6;
+    --accent:#ff8a3d;
+    --accent-dim:#7a4d2e;
+    --good:#4caf7d;
+    --danger:#e2564f;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+    padding-bottom:calc(70px + env(safe-area-inset-bottom));
+    padding-top:env(safe-area-inset-top);
+  }
+  header{
+    padding:18px 18px 10px; position:sticky; top:0; background:var(--bg); z-index:5;
+    border-bottom:1px solid var(--border);
+  }
+  header h1{font-size:20px; margin:0 0 2px; font-weight:700; letter-spacing:-0.02em;}
+  header .sub{font-size:13px; color:var(--text-dim);}
+  main{padding:16px; max-width:520px; margin:0 auto;}
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px; margin-bottom:14px;
+  }
+  .visit-card{display:flex; align-items:center; justify-content:space-between; gap:12px;}
+  .visit-status{font-size:13px; color:var(--text-dim);}
+  .visit-timer{font-size:22px; font-weight:700; font-variant-numeric:tabular-nums;}
+  button{
+    font-family:inherit; border:none; cursor:pointer; -webkit-appearance:none;
+  }
+  .btn{
+    background:var(--surface2); color:var(--text); border:1px solid var(--border);
+    padding:12px 18px; border-radius:10px; font-size:15px; font-weight:600;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--accent); color:#221306; border-color:var(--accent);}
+  .btn-danger{background:var(--danger); color:#2a0e0c; border-color:var(--danger);}
+  .btn-block{width:100%; padding:14px; font-size:16px;}
+  select{
+    width:100%; background:var(--surface2); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:14px 12px; font-size:16px; margin-bottom:4px;
+  }
+  label{font-size:12px; color:var(--text-dim); display:block; margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em;}
+  .device-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px;}
+  .device-head .id{font-size:15px; font-weight:700;}
+  .device-head .meta{font-size:12px; color:var(--text-dim);}
+  .weight-row{display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0 18px;}
+  .weight-btn{
+    width:52px; height:52px; border-radius:50%; background:var(--surface2); border:1px solid var(--border);
+    font-size:24px; font-weight:700; color:var(--text); display:flex; align-items:center; justify-content:center;
+  }
+  .weight-display{text-align:center; min-width:120px;}
+  .weight-display .num{font-size:40px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1;}
+  .weight-display .unit{font-size:13px; color:var(--text-dim);}
+  .step-row{display:flex; gap:8px; justify-content:center; margin-bottom:14px;}
+  .step-chip{
+    background:var(--surface2); border:1px solid var(--border); color:var(--text-dim);
+    padding:6px 12px; border-radius:20px; font-size:13px;
+  }
+  .step-chip.active{background:var(--accent-dim); color:var(--accent); border-color:var(--accent);}
+  .config-row{display:flex; gap:8px; align-items:center; margin-bottom:14px;}
+  .config-row input{
+    flex:1; background:var(--surface2); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:10px 12px; font-size:14px;
+  }
+  .log-list{list-style:none; margin:0; padding:0;}
+  .log-list li{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--border); font-size:14px;
+  }
+  .log-list li:last-child{border-bottom:none;}
+  .log-list .k{font-weight:600;}
+  .log-list .t{color:var(--text-dim); font-size:12px;}
+  .empty{color:var(--text-dim); font-size:14px; text-align:center; padding:20px 0;}
+  .tabbar{
+    position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--surface);
+    border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom); z-index:10;
+  }
+  .tabbar button{
+    flex:1; background:transparent; color:var(--text-dim); padding:12px 0 10px; font-size:12px;
+    font-weight:600; display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .tabbar button.active{color:var(--accent);}
+  .tabbar .ic{font-size:20px;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .visit-entry{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:10px;}
+  .visit-entry .vh{display:flex; justify-content:space-between; font-weight:700; font-size:14px; margin-bottom:6px;}
+  .visit-entry .vd{color:var(--text-dim); font-size:12px; margin-bottom:8px;}
+  .pill{display:inline-block; background:var(--surface2); border-radius:20px; padding:3px 10px; font-size:12px; margin:2px 4px 0 0; color:var(--text-dim);}
+  .section-title{font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); margin:22px 0 10px;}
+  .add-form input{
+    width:100%; background:var(--surface2); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:12px; font-size:15px; margin-bottom:8px;
+  }
+  .device-list-row{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); font-size:14px;}
+  .device-list-row:last-child{border-bottom:none;}
+  .device-list-row button{color:var(--danger); background:none; font-size:13px; font-weight:600;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fitti-Tracker</h1>
+  <div class="sub" id="headerSub">Bereit</div>
+</header>
+
+<main>
+
+  <div id="view-training" class="view active">
+
+    <div class="card visit-card">
+      <div>
+        <div class="visit-status" id="visitStatus">Kein Besuch aktiv</div>
+        <div class="visit-timer" id="visitTimer">--:--</div>
+      </div>
+      <button class="btn btn-primary" id="visitToggleBtn">Besuch starten</button>
+    </div>
+
+    <div class="card">
+      <label for="deviceSelect">Gerät / Übung</label>
+      <select id="deviceSelect"></select>
+    </div>
+
+    <div class="card" id="deviceCard" style="display:none;">
+      <div class="device-head">
+        <div class="id" id="dcId"></div>
+        <div class="meta" id="dcMeta"></div>
+      </div>
+
+      <div class="weight-row">
+        <button class="weight-btn" id="wMinus">–</button>
+        <div class="weight-display">
+          <div class="num" id="wVal">0</div>
+          <div class="unit">kg</div>
+        </div>
+        <button class="weight-btn" id="wPlus">+</button>
+      </div>
+      <div class="step-row" id="stepRow">
+        <button class="step-chip" data-step="1">1 kg</button>
+        <button class="step-chip active" data-step="2.5">2,5 kg</button>
+        <button class="step-chip" data-step="5">5 kg</button>
+      </div>
+
+      <div class="config-row">
+        <label style="margin:0; white-space:nowrap;">Konfig</label>
+        <input type="text" id="configInput" placeholder="z. B. Sitzhöhe, Hebel">
+      </div>
+
+      <button class="btn btn-primary btn-block" id="logSetBtn">Satz protokollieren</button>
+    </div>
+
+    <div class="section-title">Aktueller Besuch</div>
+    <div class="card">
+      <ul class="log-list" id="currentLogList"></ul>
+      <div class="empty" id="currentLogEmpty">Noch keine Sätze protokolliert.</div>
+    </div>
+
+    <div class="section-title">Neues Gerät anlegen</div>
+    <div class="card add-form">
+      <input type="text" id="newId" placeholder="Geräte-ID, z. B. A7">
+      <input type="text" id="newExercise" placeholder="Übung (optional), z. B. RU">
+      <input type="number" id="newWeight" placeholder="Startgewicht in kg" step="0.5">
+      <input type="text" id="newConfig" placeholder="Konfig (optional)">
+      <button class="btn btn-block" id="addDeviceBtn">Gerät hinzufügen</button>
+    </div>
+
+    <div class="section-title">Geräte verwalten</div>
+    <div class="card" id="deviceManageList"></div>
+
+    <div class="section-title">Daten sichern</div>
+    <div class="card">
+      <div style="font-size:13px; color:var(--text-dim); margin-bottom:12px;">
+        Alle Geräte, Besuche und die Historie werden als eine JSON-Datei gebündelt. Sichere sie z. B. in
+        iCloud Drive, per AirDrop oder Mail – oder stelle ein früheres Backup wieder her.
+      </div>
+      <button class="btn btn-block" id="exportBtn" style="margin-bottom:8px;">Backup exportieren</button>
+      <button class="btn btn-block" id="importBtn">Backup importieren</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none;">
+      <div style="font-size:12px; color:var(--text-dim); margin-top:8px;" id="lastExportInfo"></div>
+    </div>
+
+  </div>
+
+  <div id="view-history" class="view">
+    <div class="section-title">Besuche</div>
+    <div id="historyList"></div>
+
+    <div class="section-title">Historische Altdaten</div>
+    <div class="card" style="margin-bottom:14px;">
+      <div style="font-size:13px; color:var(--text-dim);">
+        Aus deiner alten Aufzeichnung rekonstruiert: 46 vergangene Besuche, jeweils mit den an diesem Tag
+        genutzten Geräten. Ohne echtes Datum (daher „Historie 1"–„Historie 46"). Die angezeigte Belastung
+        ist der zuletzt bekannte Wert je Gerät – tippe auf einen Eintrag, um ihn bei Bedarf anzupassen.
+      </div>
+    </div>
+    <div id="historicalList"></div>
+  </div>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tab-btn active" data-view="training"><span class="ic">🏋️</span>Training</button>
+  <button class="tab-btn" data-view="history"><span class="ic">📖</span>Verlauf</button>
+</nav>
+
+<script>
+const SEED_DEVICES = [
+  {"key":"T4-RU","geraetId":"T4","uebung":"RU","gewicht":50,"konfig":null,"historischeBesuche":44},
+  {"key":"T3-KZ","geraetId":"T3","uebung":"KZ","gewicht":45,"konfig":null,"historischeBesuche":15},
+  {"key":"A6","geraetId":"A6","uebung":null,"gewicht":69,"konfig":null,"historischeBesuche":3},
+  {"key":"A4","geraetId":"A4","uebung":null,"gewicht":40,"konfig":"1,5","historischeBesuche":36},
+  {"key":"A2","geraetId":"A2","uebung":null,"gewicht":30,"konfig":"7","historischeBesuche":11},
+  {"key":"D3","geraetId":"D3","uebung":null,"gewicht":30,"konfig":null,"historischeBesuche":19},
+  {"key":"C2","geraetId":"C2","uebung":null,"gewicht":30,"konfig":null,"historischeBesuche":28},
+  {"key":"T2-FP","geraetId":"T2","uebung":"FP","gewicht":25,"konfig":null,"historischeBesuche":26},
+  {"key":"T2-TR","geraetId":"T2","uebung":"TR","gewicht":25,"konfig":null,"historischeBesuche":26},
+  {"key":"B1","geraetId":"B1","uebung":null,"gewicht":65,"konfig":null,"historischeBesuche":46},
+  {"key":"B2","geraetId":"B2","uebung":null,"gewicht":55,"konfig":null,"historischeBesuche":37},
+  {"key":"B3","geraetId":"B3","uebung":null,"gewicht":25,"konfig":null,"historischeBesuche":2},
+  {"key":"C3","geraetId":"C3","uebung":null,"gewicht":40,"konfig":null,"historischeBesuche":15},
+  {"key":"F1","geraetId":"F1","uebung":null,"gewicht":15,"konfig":null,"historischeBesuche":6},
+  {"key":"A5","geraetId":"A5","uebung":null,"gewicht":60,"konfig":"7","historischeBesuche":37},
+  {"key":"C1","geraetId":"C1","uebung":null,"gewicht":65,"konfig":"9","historischeBesuche":31},
+  {"key":"D1","geraetId":"D1","uebung":null,"gewicht":55,"konfig":null,"historischeBesuche":25},
+  {"key":"D2","geraetId":"D2","uebung":null,"gewicht":20,"konfig":null,"historischeBesuche":9},
+  {"key":"E1","geraetId":"E1","uebung":null,"gewicht":25,"konfig":null,"historischeBesuche":1},
+  {"key":"F3","geraetId":"F3","uebung":null,"gewicht":55,"konfig":null,"historischeBesuche":1}
+];
+
+const SEED_HISTORY = [
+ {"index":1,"symbol":"x","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A6","gewicht":69},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":2,"symbol":"y","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"B3","gewicht":25},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":3,"symbol":"z","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":4,"symbol":"a","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"F1","gewicht":15}]},
+ {"index":5,"symbol":"b","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60}]},
+ {"index":6,"symbol":"c","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60}]},
+ {"index":7,"symbol":"d","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60}]},
+ {"index":8,"symbol":"e","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"A5","gewicht":60}]},
+ {"index":9,"symbol":"f","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":10,"symbol":"g","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"F1","gewicht":15},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":11,"symbol":"h","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"C1","gewicht":65}]},
+ {"index":12,"symbol":"i","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"F1","gewicht":15},{"deviceKey":"C1","gewicht":65}]},
+ {"index":13,"symbol":"k","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":14,"symbol":"l","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60}]},
+ {"index":15,"symbol":"m","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"F1","gewicht":15},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":16,"symbol":"n","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A6","gewicht":69},{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"B3","gewicht":25},{"deviceKey":"C3","gewicht":40},{"deviceKey":"F1","gewicht":15},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":17,"symbol":"o","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":18,"symbol":"p","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60}]},
+ {"index":19,"symbol":"q","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"F1","gewicht":15},{"deviceKey":"A5","gewicht":60}]},
+ {"index":20,"symbol":"r","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60}]},
+ {"index":21,"symbol":"s","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60}]},
+ {"index":22,"symbol":"t","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":23,"symbol":"u","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":24,"symbol":"v","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":25,"symbol":"w","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"D1","gewicht":55}]},
+ {"index":26,"symbol":"1","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":27,"symbol":"2","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":28,"symbol":"3","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"D3","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":29,"symbol":"4","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":30,"symbol":"5","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":31,"symbol":"6","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"D3","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"T2-FP","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":32,"symbol":"7","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"B1","gewicht":65},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":33,"symbol":"8","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"D3","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":34,"symbol":"9","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D2","gewicht":20}]},
+ {"index":35,"symbol":"0","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"B1","gewicht":65},{"deviceKey":"A5","gewicht":60},{"deviceKey":"D1","gewicht":55}]},
+ {"index":36,"symbol":"-","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"B1","gewicht":65},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":37,"symbol":"/","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":38,"symbol":":","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":39,"symbol":")","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"D1","gewicht":55}]},
+ {"index":40,"symbol":"!","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"T3-KZ","gewicht":45},{"deviceKey":"A4","gewicht":40},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]},
+ {"index":41,"symbol":"@","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":42,"symbol":"&","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"E1","gewicht":25}]},
+ {"index":43,"symbol":"#","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"D2","gewicht":20}]},
+ {"index":44,"symbol":"‘","entries":[{"deviceKey":"T4-RU","gewicht":50},{"deviceKey":"A6","gewicht":69},{"deviceKey":"A4","gewicht":40},{"deviceKey":"T2-TR","gewicht":25},{"deviceKey":"B1","gewicht":65},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55},{"deviceKey":"F3","gewicht":55}]},
+ {"index":45,"symbol":"j","entries":[{"deviceKey":"A4","gewicht":40},{"deviceKey":"A2","gewicht":30},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65}]},
+ {"index":46,"symbol":"€","entries":[{"deviceKey":"A4","gewicht":40},{"deviceKey":"C2","gewicht":30},{"deviceKey":"B1","gewicht":65},{"deviceKey":"B2","gewicht":55},{"deviceKey":"C3","gewicht":40},{"deviceKey":"A5","gewicht":60},{"deviceKey":"C1","gewicht":65},{"deviceKey":"D1","gewicht":55}]}
+];
+
+const LS_DEVICES = 'fitti_devices_v1';
+const LS_VISITS = 'fitti_visits_v1';
+const LS_CURRENT = 'fitti_current_visit_v1';
+const LS_HISTORICAL = 'fitti_historical_v1';
+
+function loadDevices(){
+  const raw = localStorage.getItem(LS_DEVICES);
+  if(raw) return JSON.parse(raw);
+  localStorage.setItem(LS_DEVICES, JSON.stringify(SEED_DEVICES));
+  return JSON.parse(JSON.stringify(SEED_DEVICES));
+}
+function saveDevices(devs){ localStorage.setItem(LS_DEVICES, JSON.stringify(devs)); }
+function loadVisits(){
+  const raw = localStorage.getItem(LS_VISITS);
+  return raw ? JSON.parse(raw) : [];
+}
+function saveVisits(v){ localStorage.setItem(LS_VISITS, JSON.stringify(v)); }
+function loadCurrent(){
+  const raw = localStorage.getItem(LS_CURRENT);
+  return raw ? JSON.parse(raw) : null;
+}
+function saveCurrent(v){
+  if(v === null) localStorage.removeItem(LS_CURRENT);
+  else localStorage.setItem(LS_CURRENT, JSON.stringify(v));
+}
+function loadHistorical(){
+  const raw = localStorage.getItem(LS_HISTORICAL);
+  if(raw){
+    let data = JSON.parse(raw);
+    let needsMigration = data.length > 0 && !Array.isArray(data[0].entries);
+    if(needsMigration){
+      const devs = loadDevices();
+      const weightFor = key => {
+        const d = devs.find(x=>x.key===key);
+        return d ? d.gewicht : 0;
+      };
+      data = data.map(h=>({
+        index: h.index,
+        symbol: h.symbol,
+        entries: (h.devices||[]).map(k=>({deviceKey:k, gewicht: weightFor(k)}))
+      }));
+      saveHistorical(data);
+    }
+    return data;
+  }
+  localStorage.setItem(LS_HISTORICAL, JSON.stringify(SEED_HISTORY));
+  return JSON.parse(JSON.stringify(SEED_HISTORY));
+}
+function saveHistorical(h){ localStorage.setItem(LS_HISTORICAL, JSON.stringify(h)); }
+
+let devices = loadDevices();
+let currentVisit = loadCurrent();
+let selectedKey = devices.length ? devices[0].key : null;
+let currentStep = 2.5;
+let timerHandle = null;
+
+function fmtTime(iso){
+  const d = new Date(iso);
+  return d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+}
+function fmtDate(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'});
+}
+function fmtDuration(startIso, endIso){
+  const ms = new Date(endIso) - new Date(startIso);
+  const min = Math.round(ms/60000);
+  const h = Math.floor(min/60), m = min%60;
+  return h > 0 ? `${h} Std ${m} Min` : `${m} Min`;
+}
+
+function renderDeviceSelect(){
+  const sel = document.getElementById('deviceSelect');
+  sel.innerHTML = '';
+  devices.slice().sort((a,b)=>a.key.localeCompare(b.key)).forEach(d=>{
+    const opt = document.createElement('option');
+    opt.value = d.key;
+    opt.textContent = `${d.key} · ${d.gewicht} kg`;
+    sel.appendChild(opt);
+  });
+  if(selectedKey && devices.some(d=>d.key===selectedKey)){
+    sel.value = selectedKey;
+  } else if(devices.length){
+    selectedKey = devices[0].key;
+    sel.value = selectedKey;
+  }
+}
+
+function renderDeviceCard(){
+  const card = document.getElementById('deviceCard');
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d){ card.style.display='none'; return; }
+  card.style.display='block';
+  document.getElementById('dcId').textContent = d.key;
+  document.getElementById('dcMeta').textContent = `${d.historischeBesuche}× historisch trainiert`;
+  document.getElementById('wVal').textContent = formatWeight(d.gewicht);
+  document.getElementById('configInput').value = d.konfig || '';
+}
+
+function formatWeight(w){
+  return (Math.round(w*100)/100).toString().replace('.', ',');
+}
+
+function renderCurrentLog(){
+  const list = document.getElementById('currentLogList');
+  const empty = document.getElementById('currentLogEmpty');
+  list.innerHTML = '';
+  if(!currentVisit || currentVisit.entries.length === 0){
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  currentVisit.entries.slice().reverse().forEach((e, idxRev)=>{
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="k">${e.deviceKey} · ${formatWeight(e.gewicht)} kg</span><span class="t">${fmtTime(e.zeit)}</span>`;
+    list.appendChild(li);
+  });
+}
+
+function renderVisitHeader(){
+  const sub = document.getElementById('headerSub');
+  const status = document.getElementById('visitStatus');
+  const btn = document.getElementById('visitToggleBtn');
+  if(currentVisit){
+    status.textContent = `Besuch läuft seit ${fmtTime(currentVisit.start)}`;
+    btn.textContent = 'Besuch beenden';
+    btn.classList.remove('btn-primary');
+    btn.classList.add('btn-danger');
+    sub.textContent = `Aktiver Besuch · ${currentVisit.entries.length} Sätze protokolliert`;
+  } else {
+    status.textContent = 'Kein Besuch aktiv';
+    document.getElementById('visitTimer').textContent = '--:--';
+    btn.textContent = 'Besuch starten';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-primary');
+    sub.textContent = 'Bereit';
+  }
+}
+
+function tickTimer(){
+  if(!currentVisit) return;
+  const ms = Date.now() - new Date(currentVisit.start).getTime();
+  const totalSec = Math.floor(ms/1000);
+  const h = String(Math.floor(totalSec/3600)).padStart(2,'0');
+  const m = String(Math.floor((totalSec%3600)/60)).padStart(2,'0');
+  const s = String(totalSec%60).padStart(2,'0');
+  document.getElementById('visitTimer').textContent = `${h}:${m}:${s}`;
+}
+
+function renderDeviceManageList(){
+  const wrap = document.getElementById('deviceManageList');
+  wrap.innerHTML = '';
+  devices.slice().sort((a,b)=>a.key.localeCompare(b.key)).forEach(d=>{
+    const row = document.createElement('div');
+    row.className = 'device-list-row';
+    row.innerHTML = `<span>${d.key} · ${formatWeight(d.gewicht)} kg</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Entfernen';
+    btn.onclick = ()=>{
+      if(confirm(`${d.key} wirklich entfernen?`)){
+        devices = devices.filter(x=>x.key!==d.key);
+        saveDevices(devices);
+        if(selectedKey === d.key) selectedKey = devices.length ? devices[0].key : null;
+        renderAll();
+      }
+    };
+    row.appendChild(btn);
+    wrap.appendChild(row);
+  });
+}
+
+function renderHistory(){
+  const wrap = document.getElementById('historyList');
+  const visits = loadVisits();
+  wrap.innerHTML = '';
+  if(visits.length === 0){
+    wrap.innerHTML = '<div class="empty">Noch keine abgeschlossenen Besuche.</div>';
+    return;
+  }
+  visits.slice().reverse().forEach(v=>{
+    const div = document.createElement('div');
+    div.className = 'visit-entry';
+    const pills = v.entries.map(e=>`<span class="pill">${e.deviceKey} · ${formatWeight(e.gewicht)} kg</span>`).join('');
+    div.innerHTML = `
+      <div class="vh"><span>${fmtDate(v.start)}</span><span>${fmtDuration(v.start, v.end)}</span></div>
+      <div class="vd">${fmtTime(v.start)} – ${fmtTime(v.end)} · ${v.entries.length} Sätze</div>
+      <div>${pills}</div>
+    `;
+    wrap.appendChild(div);
+  });
+}
+
+function renderHistoricalList(){
+  const wrap = document.getElementById('historicalList');
+  const hist = loadHistorical();
+  wrap.innerHTML = '';
+  hist.slice().reverse().forEach(h=>{
+    const div = document.createElement('div');
+    div.className = 'visit-entry';
+    const vh = document.createElement('div');
+    vh.className = 'vh';
+    vh.innerHTML = `<span>Historie ${h.index}</span><span>${h.entries.length} Geräte</span>`;
+    div.appendChild(vh);
+    const pillsWrap = document.createElement('div');
+    h.entries.forEach(e=>{
+      const pill = document.createElement('span');
+      pill.className = 'pill';
+      pill.style.cursor = 'pointer';
+      pill.textContent = `${e.deviceKey} · ${formatWeight(e.gewicht)} kg`;
+      pill.title = 'Antippen zum Anpassen';
+      pill.addEventListener('click', ()=>{
+        const val = prompt(`Belastung für ${e.deviceKey} bei Historie ${h.index} (kg):`, formatWeight(e.gewicht).replace(',', '.'));
+        if(val === null) return;
+        const num = parseFloat(val.replace(',', '.'));
+        if(!isNaN(num) && num >= 0){
+          e.gewicht = num;
+          saveHistorical(hist);
+          renderHistoricalList();
+        }
+      });
+      pillsWrap.appendChild(pill);
+    });
+    div.appendChild(pillsWrap);
+    wrap.appendChild(div);
+  });
+}
+
+function renderAll(){
+  renderDeviceSelect();
+  renderDeviceCard();
+  renderCurrentLog();
+  renderVisitHeader();
+  renderDeviceManageList();
+  renderHistory();
+  renderHistoricalList();
+}
+
+document.getElementById('deviceSelect').addEventListener('change', e=>{
+  selectedKey = e.target.value;
+  renderDeviceCard();
+});
+
+document.getElementById('wMinus').addEventListener('click', ()=>{
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d) return;
+  d.gewicht = Math.max(0, Math.round((d.gewicht - currentStep)*100)/100);
+  saveDevices(devices);
+  renderDeviceCard();
+  renderDeviceSelect();
+});
+document.getElementById('wPlus').addEventListener('click', ()=>{
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d) return;
+  d.gewicht = Math.round((d.gewicht + currentStep)*100)/100;
+  saveDevices(devices);
+  renderDeviceCard();
+  renderDeviceSelect();
+});
+document.getElementById('wVal').addEventListener('click', ()=>{
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d) return;
+  const val = prompt('Neues Gewicht (kg):', formatWeight(d.gewicht).replace(',', '.'));
+  if(val === null) return;
+  const num = parseFloat(val.replace(',', '.'));
+  if(!isNaN(num) && num >= 0){
+    d.gewicht = num;
+    saveDevices(devices);
+    renderDeviceCard();
+    renderDeviceSelect();
+  }
+});
+document.getElementById('stepRow').addEventListener('click', e=>{
+  const chip = e.target.closest('.step-chip');
+  if(!chip) return;
+  currentStep = parseFloat(chip.dataset.step);
+  document.querySelectorAll('.step-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+});
+document.getElementById('configInput').addEventListener('change', e=>{
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d) return;
+  d.konfig = e.target.value.trim() || null;
+  saveDevices(devices);
+});
+
+document.getElementById('logSetBtn').addEventListener('click', ()=>{
+  const d = devices.find(x=>x.key===selectedKey);
+  if(!d) return;
+  if(!currentVisit){
+    if(!confirm('Kein Besuch aktiv. Jetzt einen Besuch starten und diesen Satz protokollieren?')) return;
+    startVisit();
+  }
+  currentVisit.entries.push({deviceKey: d.key, gewicht: d.gewicht, zeit: new Date().toISOString()});
+  saveCurrent(currentVisit);
+  renderCurrentLog();
+  renderVisitHeader();
+});
+
+function startVisit(){
+  currentVisit = {start: new Date().toISOString(), end: null, entries: []};
+  saveCurrent(currentVisit);
+  renderVisitHeader();
+}
+function endVisit(){
+  if(!currentVisit) return;
+  if(currentVisit.entries.length === 0){
+    if(!confirm('Dieser Besuch hat keine protokollierten Sätze. Trotzdem beenden und verwerfen?')) return;
+    currentVisit = null;
+    saveCurrent(null);
+    renderAll();
+    return;
+  }
+  currentVisit.end = new Date().toISOString();
+  const visits = loadVisits();
+  visits.push(currentVisit);
+  saveVisits(visits);
+  currentVisit = null;
+  saveCurrent(null);
+  renderAll();
+}
+
+document.getElementById('visitToggleBtn').addEventListener('click', ()=>{
+  if(currentVisit) endVisit();
+  else startVisit();
+});
+
+document.getElementById('addDeviceBtn').addEventListener('click', ()=>{
+  const id = document.getElementById('newId').value.trim();
+  const ex = document.getElementById('newExercise').value.trim();
+  const w = parseFloat(document.getElementById('newWeight').value);
+  const cfg = document.getElementById('newConfig').value.trim();
+  if(!id || isNaN(w)){ alert('Bitte mindestens Geräte-ID und Startgewicht angeben.'); return; }
+  const key = ex ? `${id}-${ex}` : id;
+  if(devices.some(d=>d.key===key)){ alert('Dieser Eintrag existiert bereits.'); return; }
+  devices.push({key, geraetId:id, uebung: ex||null, gewicht:w, konfig: cfg||null, historischeBesuche:0});
+  saveDevices(devices);
+  selectedKey = key;
+  document.getElementById('newId').value='';
+  document.getElementById('newExercise').value='';
+  document.getElementById('newWeight').value='';
+  document.getElementById('newConfig').value='';
+  renderAll();
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+    if(btn.dataset.view === 'history'){ renderHistory(); renderHistoricalList(); }
+  });
+});
+
+function buildBackup(){
+  return {
+    app: 'fitti-tracker',
+    backupVersion: 1,
+    exportedAt: new Date().toISOString(),
+    devices: loadDevices(),
+    visits: loadVisits(),
+    currentVisit: loadCurrent(),
+    historical: loadHistorical()
+  };
+}
+
+async function doExport(){
+  const backup = buildBackup();
+  const json = JSON.stringify(backup, null, 2);
+  const stamp = new Date().toISOString().slice(0,10);
+  const filename = `fitti-backup-${stamp}.json`;
+  const blob = new Blob([json], {type: 'application/json'});
+
+  if(navigator.share && navigator.canShare){
+    try{
+      const file = new File([blob], filename, {type:'application/json'});
+      if(navigator.canShare({files:[file]})){
+        await navigator.share({files:[file], title:'Fitti-Backup'});
+        document.getElementById('lastExportInfo').textContent = `Zuletzt exportiert: ${new Date().toLocaleString('de-DE')}`;
+        return;
+      }
+    }catch(err){
+      if(err && err.name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 3000);
+  document.getElementById('lastExportInfo').textContent = `Zuletzt exportiert: ${new Date().toLocaleString('de-DE')}`;
+}
+
+function doImport(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    let data;
+    try{ data = JSON.parse(e.target.result); }
+    catch(err){ alert('Diese Datei ist kein gültiges Fitti-Backup.'); return; }
+    if(!data || data.app !== 'fitti-tracker'){
+      if(!confirm('Diese Datei sieht nicht wie ein Fitti-Backup aus. Trotzdem versuchen zu importieren?')) return;
+    }
+    const stamp = data.exportedAt ? new Date(data.exportedAt).toLocaleString('de-DE') : 'unbekannt';
+    if(!confirm(`Backup vom ${stamp} importieren? Deine aktuellen Daten auf diesem iPhone werden überschrieben.`)) return;
+    if(Array.isArray(data.devices)) saveDevices(data.devices);
+    if(Array.isArray(data.visits)) saveVisits(data.visits);
+    if(Array.isArray(data.historical)) saveHistorical(data.historical);
+    saveCurrent(data.currentVisit || null);
+    devices = loadDevices();
+    currentVisit = loadCurrent();
+    selectedKey = devices.length ? devices[0].key : null;
+    renderAll();
+    alert('Backup importiert.');
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById('exportBtn').addEventListener('click', doExport);
+document.getElementById('importBtn').addEventListener('click', ()=>{
+  document.getElementById('importFile').click();
+});
+document.getElementById('importFile').addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if(file) doImport(file);
+  e.target.value = '';
+});
+
+renderAll();
+setInterval(tickTimer, 1000);
+</script>
+
+</body>
+</html>
