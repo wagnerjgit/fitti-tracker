@@ -176,6 +176,9 @@
       <div class="empty" id="currentLogEmpty">Noch keine Sätze protokolliert.</div>
     </div>
 
+  </div>
+
+  <div id="view-devices" class="view">
     <div class="section-title">Neues Gerät anlegen</div>
     <div class="card add-form">
       <input type="text" id="newId" placeholder="Geräte-ID, z. B. A7">
@@ -199,7 +202,6 @@
       <input type="file" id="importFile" accept="application/json" style="display:none;">
       <div style="font-size:12px; color:var(--text-dim); margin-top:8px;" id="lastExportInfo"></div>
     </div>
-
   </div>
 
   <div id="view-history" class="view">
@@ -217,11 +219,32 @@
     <div id="historicalList"></div>
   </div>
 
+  <div id="view-stats" class="view">
+    <div class="section-title">Sätze pro Gerät</div>
+    <div class="card">
+      <div id="chartSetsPerDevice"></div>
+    </div>
+
+    <div class="section-title">Besuche zeitlich</div>
+    <div class="card">
+      <div id="chartVisitsOverTime"></div>
+    </div>
+
+    <div class="section-title">Gewichtsentwicklung</div>
+    <div class="card">
+      <label for="statsDeviceSelect">Gerät</label>
+      <select id="statsDeviceSelect" style="margin-bottom:14px;"></select>
+      <div id="chartWeightTrend"></div>
+    </div>
+  </div>
+
 </main>
 
 <nav class="tabbar">
   <button class="tab-btn active" data-view="training"><span class="ic">🏋️</span>Training</button>
+  <button class="tab-btn" data-view="devices"><span class="ic">⚙️</span>Konfiguration</button>
   <button class="tab-btn" data-view="history"><span class="ic">📖</span>Verlauf</button>
+  <button class="tab-btn" data-view="stats"><span class="ic">📊</span>Statistik</button>
 </nav>
 
 <script>
@@ -409,9 +432,38 @@ function renderCurrentLog(){
     return;
   }
   empty.style.display = 'none';
-  currentVisit.entries.slice().reverse().forEach((e, idxRev)=>{
+  const reversed = currentVisit.entries.slice().reverse();
+  reversed.forEach((e, idxRev)=>{
+    const realIdx = currentVisit.entries.length - 1 - idxRev;
     const li = document.createElement('li');
-    li.innerHTML = `<span class="k">${e.deviceKey} · ${formatWeight(e.gewicht)} kg</span><span class="t">${fmtTime(e.zeit)}</span>`;
+    const info = document.createElement('span');
+    info.className = 'k';
+    info.textContent = `${e.deviceKey} · ${formatWeight(e.gewicht)} kg`;
+    const right = document.createElement('span');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '10px';
+    const time = document.createElement('span');
+    time.className = 't';
+    time.textContent = fmtTime(e.zeit);
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '✕';
+    delBtn.setAttribute('aria-label', 'Eintrag löschen');
+    delBtn.style.color = 'var(--danger)';
+    delBtn.style.background = 'none';
+    delBtn.style.fontSize = '15px';
+    delBtn.style.fontWeight = '700';
+    delBtn.addEventListener('click', ()=>{
+      if(!confirm(`Satz "${e.deviceKey} · ${formatWeight(e.gewicht)} kg" wirklich löschen?`)) return;
+      currentVisit.entries.splice(realIdx, 1);
+      saveCurrent(currentVisit);
+      renderCurrentLog();
+      renderVisitHeader();
+    });
+    right.appendChild(time);
+    right.appendChild(delBtn);
+    li.appendChild(info);
+    li.appendChild(right);
     list.appendChild(li);
   });
 }
@@ -479,12 +531,61 @@ function renderHistory(){
   visits.slice().reverse().forEach(v=>{
     const div = document.createElement('div');
     div.className = 'visit-entry';
-    const pills = v.entries.map(e=>`<span class="pill">${e.deviceKey} · ${formatWeight(e.gewicht)} kg</span>`).join('');
-    div.innerHTML = `
-      <div class="vh"><span>${fmtDate(v.start)}</span><span>${fmtDuration(v.start, v.end)}</span></div>
-      <div class="vd">${fmtTime(v.start)} – ${fmtTime(v.end)} · ${v.entries.length} Sätze</div>
-      <div>${pills}</div>
-    `;
+    const vh = document.createElement('div');
+    vh.className = 'vh';
+    const left = document.createElement('span');
+    left.textContent = fmtDate(v.start);
+    const right = document.createElement('span');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '10px';
+    const dur = document.createElement('span');
+    dur.textContent = fmtDuration(v.start, v.end);
+    const delBtn = document.createElement('button');
+    delBtn.textContent = 'Löschen';
+    delBtn.style.color = 'var(--danger)';
+    delBtn.style.background = 'none';
+    delBtn.style.fontSize = '13px';
+    delBtn.style.fontWeight = '600';
+    delBtn.addEventListener('click', ()=>{
+      if(!confirm(`Gesamten Besuch vom ${fmtDate(v.start)} (${v.entries.length} Sätze) wirklich löschen?`)) return;
+      const all = loadVisits();
+      const idx = all.findIndex(x=>x.start === v.start);
+      if(idx > -1){
+        all.splice(idx, 1);
+        saveVisits(all);
+        renderHistory();
+      }
+    });
+    right.appendChild(dur);
+    right.appendChild(delBtn);
+    vh.appendChild(left);
+    vh.appendChild(right);
+    div.appendChild(vh);
+    const vd = document.createElement('div');
+    vd.className = 'vd';
+    vd.textContent = `${fmtTime(v.start)} – ${fmtTime(v.end)} · ${v.entries.length} Sätze`;
+    div.appendChild(vd);
+    const pillsWrap = document.createElement('div');
+    v.entries.forEach((e, eIdx)=>{
+      const pill = document.createElement('span');
+      pill.className = 'pill';
+      pill.style.cursor = 'pointer';
+      pill.textContent = `${e.deviceKey} · ${formatWeight(e.gewicht)} kg`;
+      pill.title = 'Antippen zum Löschen';
+      pill.addEventListener('click', ()=>{
+        if(!confirm(`Satz "${e.deviceKey} · ${formatWeight(e.gewicht)} kg" aus diesem Besuch löschen?`)) return;
+        const all = loadVisits();
+        const vIdx = all.findIndex(x=>x.start === v.start);
+        if(vIdx === -1) return;
+        all[vIdx].entries.splice(eIdx, 1);
+        if(all[vIdx].entries.length === 0) all.splice(vIdx, 1);
+        saveVisits(all);
+        renderHistory();
+      });
+      pillsWrap.appendChild(pill);
+    });
+    div.appendChild(pillsWrap);
     wrap.appendChild(div);
   });
 }
@@ -498,26 +599,74 @@ function renderHistoricalList(){
     div.className = 'visit-entry';
     const vh = document.createElement('div');
     vh.className = 'vh';
-    vh.innerHTML = `<span>Historie ${h.index}</span><span>${h.entries.length} Geräte</span>`;
+    const left = document.createElement('span');
+    left.textContent = `Historie ${h.index}`;
+    const right = document.createElement('span');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '10px';
+    const count = document.createElement('span');
+    count.textContent = `${h.entries.length} Geräte`;
+    const delAllBtn = document.createElement('button');
+    delAllBtn.textContent = 'Löschen';
+    delAllBtn.style.color = 'var(--danger)';
+    delAllBtn.style.background = 'none';
+    delAllBtn.style.fontSize = '13px';
+    delAllBtn.style.fontWeight = '600';
+    delAllBtn.addEventListener('click', ()=>{
+      if(!confirm(`Historie ${h.index} komplett löschen?`)) return;
+      const all = loadHistorical();
+      const idx = all.findIndex(x=>x.index === h.index);
+      if(idx > -1){ all.splice(idx, 1); saveHistorical(all); renderHistoricalList(); }
+    });
+    right.appendChild(count);
+    right.appendChild(delAllBtn);
+    vh.appendChild(left);
+    vh.appendChild(right);
     div.appendChild(vh);
     const pillsWrap = document.createElement('div');
-    h.entries.forEach(e=>{
-      const pill = document.createElement('span');
-      pill.className = 'pill';
-      pill.style.cursor = 'pointer';
-      pill.textContent = `${e.deviceKey} · ${formatWeight(e.gewicht)} kg`;
-      pill.title = 'Antippen zum Anpassen';
-      pill.addEventListener('click', ()=>{
+    h.entries.forEach((e, eIdx)=>{
+      const chip = document.createElement('span');
+      chip.className = 'pill';
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.gap = '6px';
+
+      const label = document.createElement('span');
+      label.style.cursor = 'pointer';
+      label.textContent = `${e.deviceKey} · ${formatWeight(e.gewicht)} kg`;
+      label.title = 'Antippen zum Anpassen der Belastung';
+      label.addEventListener('click', ()=>{
         const val = prompt(`Belastung für ${e.deviceKey} bei Historie ${h.index} (kg):`, formatWeight(e.gewicht).replace(',', '.'));
         if(val === null) return;
         const num = parseFloat(val.replace(',', '.'));
         if(!isNaN(num) && num >= 0){
-          e.gewicht = num;
-          saveHistorical(hist);
+          const all = loadHistorical();
+          const hRef = all.find(x=>x.index === h.index);
+          hRef.entries[eIdx].gewicht = num;
+          saveHistorical(all);
           renderHistoricalList();
         }
       });
-      pillsWrap.appendChild(pill);
+
+      const delX = document.createElement('span');
+      delX.textContent = '✕';
+      delX.style.cursor = 'pointer';
+      delX.style.color = 'var(--danger)';
+      delX.style.fontWeight = '700';
+      delX.title = 'Diesen Eintrag löschen';
+      delX.addEventListener('click', ()=>{
+        if(!confirm(`${e.deviceKey} aus Historie ${h.index} löschen?`)) return;
+        const all = loadHistorical();
+        const hRef = all.find(x=>x.index === h.index);
+        hRef.entries.splice(eIdx, 1);
+        saveHistorical(all);
+        renderHistoricalList();
+      });
+
+      chip.appendChild(label);
+      chip.appendChild(delX);
+      pillsWrap.appendChild(chip);
     });
     div.appendChild(pillsWrap);
     wrap.appendChild(div);
@@ -647,7 +796,9 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     btn.classList.add('active');
     document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
     document.getElementById('view-'+btn.dataset.view).classList.add('active');
+    if(btn.dataset.view === 'devices'){ renderDeviceManageList(); }
     if(btn.dataset.view === 'history'){ renderHistory(); renderHistoricalList(); }
+    if(btn.dataset.view === 'stats'){ renderStats(); }
   });
 });
 
@@ -725,6 +876,188 @@ document.getElementById('importFile').addEventListener('change', e=>{
   const file = e.target.files[0];
   if(file) doImport(file);
   e.target.value = '';
+});
+
+// ---------- Statistik / Charts ----------
+
+function svgEl(tag, attrs){
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function computeSetsPerDevice(){
+  const counts = {};
+  loadHistorical().forEach(h=>{
+    h.entries.forEach(e=>{ counts[e.deviceKey] = (counts[e.deviceKey]||0) + 1; });
+  });
+  loadVisits().forEach(v=>{
+    v.entries.forEach(e=>{ counts[e.deviceKey] = (counts[e.deviceKey]||0) + 1; });
+  });
+  return Object.entries(counts)
+    .map(([key, count])=>({key, count}))
+    .sort((a,b)=>b.count - a.count);
+}
+
+function renderBarChart(containerId, data, opts){
+  opts = opts || {};
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if(!data.length){
+    container.innerHTML = '<div class="empty">Noch keine Daten.</div>';
+    return;
+  }
+  const valueKey = opts.valueKey || 'count';
+  const labelKey = opts.labelKey || 'key';
+  const width = 320, barH = 26, gap = 10, leftPad = 62, rightPad = 46, topPad = 6;
+  const maxVal = Math.max(...data.map(d=>d[valueKey]), 1);
+  const height = data.length * (barH + gap) + topPad;
+  const svg = svgEl('svg', {viewBox:`0 0 ${width} ${height}`, width:'100%', height: height});
+
+  data.forEach((d, i)=>{
+    const y = topPad + i * (barH + gap);
+    const maxBarW = width - leftPad - rightPad;
+    const barW = Math.max(2, (d[valueKey] / maxVal) * maxBarW);
+
+    const label = svgEl('text', {x:leftPad-8, y:y+barH/2+4, 'text-anchor':'end', fill:'var(--text-dim)', 'font-size':'12'});
+    label.textContent = d[labelKey];
+    svg.appendChild(label);
+
+    svg.appendChild(svgEl('rect', {x:leftPad, y:y, width:maxBarW, height:barH, rx:6, fill:'var(--surface2)'}));
+    svg.appendChild(svgEl('rect', {x:leftPad, y:y, width:barW, height:barH, rx:6, fill:'var(--accent)'}));
+
+    const valLabel = svgEl('text', {x:leftPad+barW+8, y:y+barH/2+4, fill:'var(--text)', 'font-size':'12', 'font-weight':'700'});
+    valLabel.textContent = d[valueKey];
+    svg.appendChild(valLabel);
+  });
+
+  container.appendChild(svg);
+}
+
+function computeVisitsOverTime(){
+  const visits = loadVisits();
+  const byDate = {};
+  visits.forEach(v=>{
+    const dateKey = v.start.slice(0,10);
+    byDate[dateKey] = (byDate[dateKey]||0) + 1;
+  });
+  return Object.entries(byDate)
+    .map(([date, count])=>({date, count}))
+    .sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function renderVisitsOverTimeChart(){
+  const data = computeVisitsOverTime();
+  const container = document.getElementById('chartVisitsOverTime');
+  if(!data.length){
+    container.innerHTML = '<div class="empty">Noch keine abgeschlossenen Besuche mit echtem Datum. Sobald du Besuche protokollierst, erscheinen sie hier.</div>';
+    return;
+  }
+  const formatted = data.map(d=>({
+    key: new Date(d.date).toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'}),
+    count: d.count
+  }));
+  renderBarChart('chartVisitsOverTime', formatted, {labelKey:'key', valueKey:'count'});
+}
+
+function computeWeightSeries(deviceKey){
+  const series = [];
+  loadHistorical().forEach(h=>{
+    const e = h.entries.find(x=>x.deviceKey === deviceKey);
+    if(e) series.push({label:`H${h.index}`, weight:e.gewicht, sortKey:'0_'+String(h.index).padStart(4,'0')});
+  });
+  loadVisits().slice().sort((a,b)=>a.start.localeCompare(b.start)).forEach(v=>{
+    v.entries.forEach(e=>{
+      if(e.deviceKey === deviceKey){
+        series.push({
+          label: new Date(e.zeit).toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'}),
+          weight: e.gewicht,
+          sortKey: '1_'+e.zeit
+        });
+      }
+    });
+  });
+  series.sort((a,b)=>a.sortKey.localeCompare(b.sortKey));
+  return series;
+}
+
+function renderLineChart(containerId, series){
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if(series.length === 0){
+    container.innerHTML = '<div class="empty">Keine Daten für dieses Gerät.</div>';
+    return;
+  }
+  if(series.length === 1){
+    container.innerHTML = `<div class="empty">Nur ein Datenpunkt bisher: ${formatWeight(series[0].weight)} kg</div>`;
+    return;
+  }
+  const width = 320, height = 180, padL = 40, padR = 14, padT = 14, padB = 28;
+  const weights = series.map(s=>s.weight);
+  let minW = Math.min(...weights), maxW = Math.max(...weights);
+  if(minW === maxW){ minW -= 5; maxW += 5; }
+  const rangePad = (maxW - minW) * 0.1;
+  minW -= rangePad; maxW += rangePad;
+
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+  const xStep = series.length > 1 ? plotW / (series.length - 1) : 0;
+  const yFor = w => padT + plotH - ((w - minW) / (maxW - minW)) * plotH;
+  const xFor = i => padL + i * xStep;
+
+  const svg = svgEl('svg', {viewBox:`0 0 ${width} ${height}`, width:'100%', height:height});
+
+  [0,0.5,1].forEach(f=>{
+    const y = padT + plotH * f;
+    svg.appendChild(svgEl('line', {x1:padL, y1:y, x2:width-padR, y2:y, stroke:'var(--border)', 'stroke-width':1}));
+    const val = maxW - (maxW-minW)*f;
+    const t = svgEl('text', {x:padL-6, y:y+4, 'text-anchor':'end', fill:'var(--text-dim)', 'font-size':'10'});
+    t.textContent = Math.round(val);
+    svg.appendChild(t);
+  });
+
+  const points = series.map((s,i)=>`${xFor(i)},${yFor(s.weight)}`).join(' ');
+  svg.appendChild(svgEl('polyline', {points, fill:'none', stroke:'var(--accent)', 'stroke-width':2.5, 'stroke-linejoin':'round', 'stroke-linecap':'round'}));
+
+  series.forEach((s,i)=>{
+    svg.appendChild(svgEl('circle', {cx:xFor(i), cy:yFor(s.weight), r:3.5, fill:'var(--accent)'}));
+  });
+
+  const labelEvery = Math.max(1, Math.ceil(series.length / 6));
+  series.forEach((s,i)=>{
+    if(i % labelEvery === 0 || i === series.length-1){
+      const t = svgEl('text', {x:xFor(i), y:height-8, 'text-anchor':'middle', fill:'var(--text-dim)', 'font-size':'9'});
+      t.textContent = s.label;
+      svg.appendChild(t);
+    }
+  });
+
+  container.appendChild(svg);
+}
+
+function renderStatsDeviceSelect(){
+  const sel = document.getElementById('statsDeviceSelect');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  devices.slice().sort((a,b)=>a.key.localeCompare(b.key)).forEach(d=>{
+    const opt = document.createElement('option');
+    opt.value = d.key;
+    opt.textContent = d.key;
+    sel.appendChild(opt);
+  });
+  if(prev && devices.some(d=>d.key===prev)) sel.value = prev;
+}
+
+function renderStats(){
+  renderBarChart('chartSetsPerDevice', computeSetsPerDevice(), {labelKey:'key', valueKey:'count'});
+  renderVisitsOverTimeChart();
+  renderStatsDeviceSelect();
+  const sel = document.getElementById('statsDeviceSelect');
+  if(sel.value) renderLineChart('chartWeightTrend', computeWeightSeries(sel.value));
+}
+
+document.getElementById('statsDeviceSelect').addEventListener('change', e=>{
+  renderLineChart('chartWeightTrend', computeWeightSeries(e.target.value));
 });
 
 renderAll();
